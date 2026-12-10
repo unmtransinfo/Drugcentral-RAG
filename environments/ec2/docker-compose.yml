@@ -46,11 +46,17 @@ services:
       PGSSLMODE: disable            # same-host Docker network
       SESSION_BACKEND: memory
       EVIDENCE_AUDIT_PATH: /app/logs/evidence-audit.jsonl
+      VISITOR_LOG_PATH: /app/logs/visitors.jsonl   # anonymous visitor ids; report: python -m chatbot.visitor_stats
       API_AUTH_TOKEN: ${API_AUTH_TOKEN:?set in environments/ec2/.env}
       # Load-tested 2026-11-18: 100 simultaneous questions, 100% answered, no Bedrock throttling.
       API_MAX_CONCURRENT: ${API_MAX_CONCURRENT:-32}         # parallel Bedrock-backed answers
       API_QUEUE_WAIT_SECONDS: ${API_QUEUE_WAIT_SECONDS:-20} # bursts queue briefly instead of 503
       PG_POOL_SIZE: ${PG_POOL_SIZE:-40}                     # > API_MAX_CONCURRENT; Postgres max_connections is 100
+      # Per-user /api/chat limits (rolling windows, 0 disables); 429 + Retry-After when exceeded.
+      # Users are keyed by X-Real-IP / X-Forwarded-For from drugcentral.org, else session_id.
+      API_RATE_LIMIT_PER_HOUR: ${API_RATE_LIMIT_PER_HOUR:-10}
+      API_RATE_LIMIT_PER_DAY: ${API_RATE_LIMIT_PER_DAY:-100}
+      API_FORWARDED_HOPS: ${API_FORWARDED_HOPS:-1}          # X-Forwarded-For entry to trust, counted from the right
       RAG_MULTIPART: ${RAG_MULTIPART:-1}
       GRAPH_ENABLED: ${GRAPH_ENABLED:-0}   # 1 only after the graph is loaded and `--profile graph` is up
       NEO4J_URI: bolt://neo4j:7687
